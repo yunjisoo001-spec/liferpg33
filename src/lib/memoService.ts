@@ -1,4 +1,7 @@
-import { supabase } from './supabase';
+"use server";
+
+import { supabaseAdmin as supabase } from '@/lib/supabaseServer';
+import { getProfile } from './characterService';
 
 export interface DailyMemo {
   id: string;
@@ -18,7 +21,6 @@ export const getMemoByDate = async (userId: string, dateStr: string) => {
       .eq('target_date', dateStr)
       .single();
 
-    // 데이터가 없으면 error.code가 'PGRST116'으로 떨어집니다. (단일 행 조회 실패)
     if (error && error.code !== 'PGRST116') {
       console.error('Error fetching memo:', error);
       return { data: null, error };
@@ -33,6 +35,9 @@ export const getMemoByDate = async (userId: string, dateStr: string) => {
 
 export const upsertMemo = async (userId: string, dateStr: string, content: string) => {
   try {
+    // 프로필이 없는 경우 자동 생성 (외래키 제약조건 오류 방지)
+    await getProfile(userId);
+
     // Check if exists
     const { data: existing } = await getMemoByDate(userId, dateStr);
 

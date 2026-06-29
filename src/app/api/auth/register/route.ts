@@ -30,13 +30,16 @@ export async function POST(request: Request) {
 
     if (error) {
       if (error.message.includes('already been registered')) {
-        // 이미 가입된 유저라면 강제로 인증 처리 시도 (비밀번호는 일치한다고 가정하거나, 로그인으로 유도)
+        // 이미 가입된 유저라면 강제로 인증 처리 및 비밀번호 덮어쓰기 시도 (로그인 오류 방지)
         const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
         const existingUser = usersData.users.find(u => u.email === email);
-        if (existingUser && !existingUser.email_confirmed_at) {
-          await supabaseAdmin.auth.admin.updateUserById(existingUser.id, { email_confirm: true });
+        if (existingUser) {
+          await supabaseAdmin.auth.admin.updateUserById(existingUser.id, { 
+            email_confirm: true,
+            password: password // 가입 시도한 비밀번호로 동기화
+          });
         }
-        return NextResponse.json({ success: true, message: 'Existing user confirmed' });
+        return NextResponse.json({ success: true, message: 'Existing user confirmed and password updated' });
       }
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
